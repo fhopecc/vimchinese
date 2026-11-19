@@ -91,12 +91,4 @@ def MarkDone()
 enddef
 command! -bar MarkDone MarkDone()
 
-command! HeadingNum {
-    var count = 0
-    for line in getline(1, line('.'))
-        if line =~ '^\* '
-            count += 1
-        endif
-    endfor
-    echo $"第{count}個標題"
-}
+

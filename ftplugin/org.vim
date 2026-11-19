@@ -35,6 +35,18 @@ enddef
 # :ToDOCX -> 轉成 docx 檔
 command! -buffer -nargs=? ToDOCX ToDOCX(empty(<q-args>) ? 0 : str2nr(<q-args>))
 
+# :SectionToDOCX -> 目前游標所在之節轉成 docx 檔，節包含 org 標題一之全部內容。
+command! SectionToDOCX {
+    var count = 0
+    for line in getline(1, line('.'))
+        if line =~ '^\* '
+            count += 1
+        endif
+    endfor
+    echo $"第{count}個標題"
+    execute $'ToDOCX {count}'
+}
+
 def ShowTodos()
     var cmd = "AsyncRun py -m zhongwen.org -t -d " .. g:wpath
     if hostname() == 'HLAO-013'
