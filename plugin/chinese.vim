@@ -104,11 +104,41 @@ enddef
 
 # ~ 字元切換
 def SwitchChar()
-    py3 from zhongwen.文 import 字元切換
-    var c = strcharpart(getline('.'), charcol('.') - 1, 1)
-    echom c
-    var sc = py3eval('字元切換("' .. c .. '")')
-    exec 'normal cl' .. sc
+    var word = expand('<cword>')
+
+    if word ==# 'True'
+        execute 'normal! ciwFalse'
+    elseif word ==# 'False'
+        execute 'normal! ciwTrue'
+    else
+        if !has('python3')
+            echoerr 'Vim 未支援 Python3'
+            return
+        endif
+
+        var line = getline('.')
+        var idx = charcol('.') - 1
+
+        if idx < 0 || idx >= strchars(line)
+            return
+        endif
+
+        var c = strcharpart(line, idx, 1)
+
+        py3 from zhongwen.文 import 字元切換
+
+        var sc = py3eval('字元切換(' .. json_encode(c) .. ')')
+
+        if type(sc) != v:t_string || sc ==# c
+            return
+        endif
+
+        var newline = strcharpart(line, 0, idx)
+                    .. sc
+                    .. strcharpart(line, idx + 1)
+
+        setline('.', newline)
+    endif
 enddef
 
 # K -> 查中文字義、英詞中文譯詞、連結 URL 網頁、連結本地檔案路徑。
