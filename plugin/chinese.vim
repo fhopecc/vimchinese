@@ -141,53 +141,108 @@ def SwitchChar()
     endif
 enddef
 
-# K -> 查中文字義、英詞中文譯詞、連結 URL 網頁、連結本地檔案路徑。
-def GetWordDefine()
-    py3 <<EOS
-from zhongwen.文 import geturl, 翻譯, 查萌典, 取路徑
-import vim
-import os
-line = vim.eval('getline(".")')
-try:
-    PATH = 取路徑(line)[0].group(0)
-    os.system(f'start {PATH}')
-except IndexError:
-    PATH = ''
-EOS
-    var PATH = py3eval("PATH")
-    var WORD = expand('<cWORD>') # 含特殊字元關鍵字
-    var keyword = WORD
-    WORD = substitute(WORD, '"', '', 'g')
-    WORD = substitute(WORD, "'", '', 'g')
-    var word = expand('<cword>')
-    var res = word # 結果
+def QueryJapaneseWord(): string
+    var result: dict<any>
 
-    # 取游標字元
-    var char = strcharpart(getline('.'), charcol('.') - 1, 1)
+    try
+        result = py3eval(
+            "__import__('zhongwen.日文', fromlist=['查游標日文詞'])"
+            .. ".查游標日文詞("
+            .. "__import__('vim').current.line, "
+            .. "int(__import__('vim').eval('charcol(\".\")')) - 1"
+            .. ")"
+        )
+    catch
+        echohl ErrorMsg
+        echom '日文查詢失敗：' .. v:exception
+        echohl None
+        return ''
+    endtry
+
+    if empty(result)
+        return ''
+    endif
+
+    var msg = printf('%s【%s】%s',
+        result['詞彙'],
+        result['假名'],
+        result['詞性'])
+
+    if has_key(result, '字義') && !empty(result['字義'])
+        msg ..= "\n" .. result['字義']
+    endif
+
+    return msg
+enddef
+
+# K -> 查中、英、日詞字義、中文譯詞、連結 URL 網頁、連結本地檔案路徑。
+def GetWordDefine()
+    var line = getline('.')
+    var char = strcharpart(line, charcol('.') - 1, 1)
+
+    # 1. 日文優先
+    # 避免單純漢字被誤判為日文
+    if line =~# '[ぁ-んァ-ヶー]'
+        var jp = QueryJapaneseWord()
+
+        if !empty(jp)
+            popup_clear(1)
+            popup_atcursor(split(jp, "\n", 1), {})
+            @+ = jp
+            return
+        endif
+    endif
+
+    # 2. 保留原有功能
+    py3 from zhongwen.文 import geturl, 翻譯, 查萌典, 取路徑
+    py3 import vim
+    py3 import os
+
+    var WORD = expand('<cWORD>')
+    var word = expand('<cword>')
+    var res = word
+
+    # 本地路徑
+    var PATH = py3eval(
+        "next((m.group(0) for m in 取路徑(vim.current.line)), '')"
+    )
 
     if !empty(PATH)
+        py3eval('os.startfile(' .. string(PATH) .. ')')
         echo PATH
-    elseif WORD =~# '^\S\+://' # URL
-        res = py3eval("geturl('" .. WORD .. "')")
-        keyword = res
-        var cmd = '!start ' .. res
-        execute cmd
-    elseif word =~# '^[A-Za-z]\+$' # 英語單詞
-        keyword = word
-        res = py3eval("翻譯('" .. word .. "')")
-        popup_clear(1)
-        call popup_atcursor(res, {})
-    elseif char =~# '[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u20000-\u2FA1F]'
-        keyword = char
-        res = py3eval("查萌典('" .. char .. "')")
-        popup_clear(1)
-        call popup_atcursor(res, {})
+        @+ = PATH
+        return
     endif
+
+    WORD = substitute(WORD, '"', '', 'g')
+    WORD = substitute(WORD, "'", '', 'g')
+
+    # URL
+    if WORD =~# '^\S\+://'
+        res = py3eval('geturl(' .. string(WORD) .. ')')
+        execute '!start ' .. shellescape(res)
+
+    # 英文
+    elseif word =~# '^[A-Za-z]\+$'
+        res = py3eval('翻譯(' .. string(word) .. ')')
+        popup_clear(1)
+        popup_atcursor(res, {})
+
+    # 中文
+    elseif char =~# '[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]'
+        res = py3eval('查萌典(' .. string(char) .. ')')
+        popup_clear(1)
+        popup_atcursor(res, {})
+    endif
+
     if type(res) == v:t_list
         res = join(res, "\n")
     endif
+
     @+ = res
 enddef
+
+nnoremap K <ScriptCmd>GetWordDefine()<CR>
 
 def QueryKeyword(keyword: string)
     execute $"AsyncRun py -m zhongwen.智 -k {keyword}"
@@ -314,3 +369,4 @@ if 詞['類'] == 'URL':
 EOS
 enddef 
 command! GotoKeyword GotoKeyword()
+
