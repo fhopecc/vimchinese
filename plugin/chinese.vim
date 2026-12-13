@@ -370,3 +370,53 @@ EOS
 enddef 
 command! GotoKeyword GotoKeyword()
 
+
+var jp_fast_enabled = false
+
+def ToggleJpFastMode()
+  if !jp_fast_enabled
+    # 渲染優化
+    if has('directx')
+      set renderoptions=type:directx
+    endif
+    set lazyredraw
+
+    # 畫面與折行優化
+    setlocal nocursorline
+    setlocal nocursorcolumn
+    setlocal nowrap
+    setlocal synmaxcol=200
+    syntax off
+
+    # 【新增】解決在檔案後段 o/O 新增行卡頓的關鍵設定
+    setlocal foldmethod=manual   # 強制手動摺疊，避免輸入換行時重算全檔摺疊
+    setlocal nofoldenable
+    setlocal noswapfile          # 停用 swap 寫入，避免大檔 I/O 延遲
+    setlocal noundofile          # 停用持久性 undo 檔寫入
+    setlocal complete=.          # 限制內建補全只掃描「當前緩衝區」，且不掃描 include 檔
+    setlocal indentexpr=         # 停用智慧縮排計算（日文純文字不需要程式縮排）
+    setlocal autoindent          # 僅保留最基本的自動縮排
+    setlocal formatoptions=      # 停用自動排版斷行（輸入換行時極耗效能）
+
+    jp_fast_enabled = true
+    echomsg "已開啟：日文大檔極速編輯模式"
+  else
+    # 還原設定
+    set nolazyredraw
+    setlocal cursorline
+    setlocal wrap
+    setlocal synmaxcol=3000
+    setlocal foldenable
+    setlocal swapfile
+    setlocal complete&
+    setlocal indentexpr&
+    setlocal formatoptions&
+    syntax on
+
+    jp_fast_enabled = false
+    echomsg "已關閉：日文大檔極速編輯模式"
+  endif
+enddef
+
+command! JpFastMode ToggleJpFastMode()
+
