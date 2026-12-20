@@ -1,4 +1,6 @@
 vim9script
+set encoding=utf-8
+set fileencoding=utf-8
 ### Python 檔案編輯相關函數及命令 ###
 
 # 執行編輯中程式
@@ -50,4 +52,23 @@ EOS
 enddef
 command! GotoDefineFile call GotoDefineFile()
 
-
+def WriteCode(req: string)
+    b:req = req
+    py3 << EOF
+from zhongwen.碼農 import 草擬程式碼
+import vim
+req = vim.eval("b:req")
+filetype = vim.eval("&filetype")
+rs = 草擬程式碼(req, filetype).split('\n')
+EOF
+    var rs = py3eval("rs")
+    if type(rs) != v:t_none
+        @* = join(rs, "\n") # 結果複製至剪貼簿
+        popup_clear(1)
+        var opts: dict<any> = {
+            'title': b:req .. '【ctrl-j/k 捲動上/下，ctrl-q 關閉】'
+        }
+        call popup_create(py3eval("rs"), opts)
+    endif
+enddef
+command! -nargs=1 WriteCode call <sid>WriteCode(<q-args>)

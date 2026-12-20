@@ -71,13 +71,13 @@ def Query(question: string)
     b:question = question
     py3 << EOF
 from zhongwen.文 import 查萌典
-from zhongwen.智 import 詢問
+from zhongwen.碼農 import 諮詢
 import vim
 問題 = vim.eval("b:question")
 if len(問題)==1:
     rs = 查萌典(問題)
 elif 問題[0]=="問" or len(問題) > 30:
-    rs = 詢問(問題, 不輸出回答=True).splitlines()
+    rs = 諮詢(問題).splitlines()
 elif 問題[0]=="搜" or len(問題) < 30:
     c = f"AsyncRun cmd.exe /c start https://www.google.com/search?q={問題}"
     vim.command(c)
